@@ -18,7 +18,7 @@ jobs:
           node-version: "22"
 
       - name: Configurar Java 21 (para Gradle/Android)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: "21"
@@ -26,24 +26,63 @@ jobs:
       - name: Instalar dependencias Capacitor
         run: npm install
 
-      - name: Generar / Sincronizar proyecto Android
-        run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
-          npx cap sync android
+      - name: Sincronizar proyecto Android
+        run: npx cap sync android
 
-      - name: Descargar logo oficial de Champions como ícono de la app
+      - name: Generar ícono oficial de Champions (Adaptive Icon + Splash)
         run: |
+          python3 -m pip install --quiet pillow
           curl -sL "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2.png" -o ucl-icon.png
-          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
-            mkdir -p "android/app/src/main/res/$dir"
-            cp ucl-icon.png "android/app/src/main/res/$dir/ic_launcher.png"
-            cp ucl-icon.png "android/app/src/main/res/$dir/ic_launcher_round.png"
-            cp ucl-icon.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
-          done
+          python3 - <<'PY'
+          import os
+          from PIL import Image
 
-      - name: Compilar APK instalable
+          bg_color = (6, 11, 25, 255)  # #060B19
+          logo = Image.open("ucl-icon.png").convert("RGBA")
+
+          # 1. Foreground adaptativo (logo centrado al 60% con margen seguro para círculos/squircles)
+          densities = {
+              "mipmap-mdpi": (48, 108),
+              "mipmap-hdpi": (72, 162),
+              "mipmap-xhdpi": (96, 216),
+              "mipmap-xxhdpi": (144, 324),
+              "mipmap-xxxhdpi": (192, 432),
+          }
+
+          res_root = "android/app/src/main/res"
+          for folder, (legacy_px, fg_px) in densities.items():
+              out_dir = os.path.join(res_root, folder)
+              os.makedirs(out_dir, exist_ok=True)
+
+              # Foreground transparente con logo al 60%
+              fg_canvas = Image.new("RGBA", (fg_px, fg_px), (0, 0, 0, 0))
+              target_fg = int(fg_px * 0.58)
+              resized_fg = logo.resize((target_fg, target_fg), Image.Resampling.LANCZOS)
+              offset_fg = ((fg_px - target_fg) // 2, (fg_px - target_fg) // 2)
+              fg_canvas.paste(resized_fg, offset_fg, resized_fg)
+              fg_canvas.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+
+              # Ícono clásico compuesto (#060B19 + logo al 74%)
+              leg_canvas = Image.new("RGBA", (legacy_px, legacy_px), bg_color)
+              target_leg = int(legacy_px * 0.74)
+              resized_leg = logo.resize((target_leg, target_leg), Image.Resampling.LANCZOS)
+              offset_leg = ((legacy_px - target_leg) // 2, (legacy_px - target_leg) // 2)
+              leg_canvas.paste(resized_leg, offset_leg, resized_leg)
+              leg_canvas.save(os.path.join(out_dir, "ic_launcher.png"))
+              leg_canvas.save(os.path.join(out_dir, "ic_launcher_round.png"))
+
+          # 2. Splash screen oscuro (#060B19 + logo centrado)
+          splash_canvas = Image.new("RGBA", (1080, 1920), bg_color)
+          splash_logo = logo.resize((360, 360), Image.Resampling.LANCZOS)
+          splash_canvas.paste(splash_logo, ((1080 - 360) // 2, (1920 - 360) // 2), splash_logo)
+          for root, _, files in os.walk(res_root):
+              for f in files:
+                  if f == "splash.png":
+                      splash_canvas.save(os.path.join(root, f))
+          print("Iconos y splash generados correctamente.")
+          PY
+
+      - name: Compilar APK instalable v1.1
         working-directory: android
         run: |
           chmod +x gradlew

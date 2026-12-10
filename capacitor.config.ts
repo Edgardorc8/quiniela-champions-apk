@@ -19,6 +19,7 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,
+    adjustMarginsForEdgeToEdge: "force",
   },
   ios: {
     backgroundColor: "#060b19",
@@ -27,12 +28,13 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1800,
+      launchShowDuration: 1500,
       backgroundColor: "#060b19",
       showSpinner: false,
       androidScaleType: "CENTER_INSIDE",
     },
     StatusBar: {
+      overlaysWebView: false,
       style: "DARK",
       backgroundColor: "#060b19",
     },
