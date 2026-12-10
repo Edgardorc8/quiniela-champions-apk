@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Quiniela Champions</string>
+    <string name="title_activity_main">Quiniela Champions</string>
+    <string name="package_name">com.quiniela.champions2627</string>
+    <string name="custom_url_scheme">com.quiniela.champions2627</string>
+</resources>

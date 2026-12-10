@@ -1,0 +1,61 @@
+name: Compilar APK Android (Quiniela Champions 26-27)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configurar Java 21 (para Gradle/Android)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Instalar dependencias Capacitor
+        run: npm install
+
+      - name: Generar / Sincronizar proyecto Android
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Descargar logo oficial de Champions como ícono de la app
+        run: |
+          curl -sL "https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2.png" -o ucl-icon.png
+          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "android/app/src/main/res/$dir"
+            cp ucl-icon.png "android/app/src/main/res/$dir/ic_launcher.png"
+            cp ucl-icon.png "android/app/src/main/res/$dir/ic_launcher_round.png"
+            cp ucl-icon.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
+          done
+
+      - name: Compilar APK instalable
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Renombrar y publicar APK descargable
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk QuinielaChampions26-27.apk
+
+      - name: Subir APK como Artifact descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuinielaChampions26-27-APK
+          path: QuinielaChampions26-27.apk
+          retention-days: 30
